@@ -26,6 +26,7 @@ import { ArrowUpload24Regular, ArrowDownload24Regular, Delete24Regular, Search24
 import { fetchJson } from "@/lib/fetch-json";
 import CallButton from "@/components/CallButton";
 import SentEmailsPanel from "@/components/SentEmailsPanel";
+import OutreachButton from "@/components/OutreachButton";
 import { buildCallQueue, isLeadOpen } from "@/lib/call-session";
 import { weekStats, NO_ANSWER_LIMIT } from "@/lib/call-history";
 import { dedupeByCompany, parsePastedCompanies } from "@/lib/salesforce-leads";
@@ -503,7 +504,7 @@ const isOpen = isLeadOpen;
 
 // Qui appeler : toujours une personne si on en a une, et toujours le standard
 // (son numéro, ou la recherche du numéro en un clic).
-function WhoToCall({ l, compact = false }) {
+function WhoToCall({ l, compact = false, onMail }) {
   const c = l.contact;
   const phone = c?.phone || "";
   return (
@@ -531,6 +532,7 @@ function WhoToCall({ l, compact = false }) {
           ✉ {l.email.email} · {l.email.confidence}
         </Caption1>
       )}
+      <OutreachButton lead={l} onSaved={onMail} />
       <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
         {phone && <CallButton number={phone} who={`${c.name} — ${l.name}`} />}
         {l.standard ? (
@@ -789,7 +791,7 @@ export default function LeadsClient({ initialLeads = [] }) {
                     <TableRow key={l.id}>
                       <TableCell><PriorityBadge p={l.priority} /></TableCell>
                       <TableCell><CompanyCell l={l} onMerged={reload} /></TableCell>
-                      <TableCell style={{ paddingTop: 6, paddingBottom: 6 }}><WhoToCall l={l} /></TableCell>
+                      <TableCell style={{ paddingTop: 6, paddingBottom: 6 }}><WhoToCall l={l} onMail={reload} /></TableCell>
                       <TableCell>
                         <Caption1 style={{ display: "block", color: "var(--colorNeutralForeground2)" }}>
                           {l.hook || (isOpen(l) ? "En préparation…" : "—")}
@@ -811,7 +813,7 @@ export default function LeadsClient({ initialLeads = [] }) {
                     <div style={{ flex: 1, minWidth: 0 }}><CompanyCell l={l} onMerged={reload} /></div>
                     <div style={{ textAlign: "right" }}><CallBadge l={l} /></div>
                   </div>
-                  <div style={{ marginTop: 8 }}><WhoToCall l={l} compact /></div>
+                  <div style={{ marginTop: 8 }}><WhoToCall l={l} compact onMail={reload} /></div>
                   {l.hook && (
                     <Caption1 className="lead-card-hook" style={{ display: "block", marginTop: 8, color: "var(--colorNeutralForeground2)" }}>
                       {l.hook}

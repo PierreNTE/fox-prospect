@@ -9,12 +9,13 @@ import Link from "next/link";
 import {
   Card, Button, Title2, Title3, Body1, Caption1, Badge, Textarea, Input, ProgressBar,
 } from "@fluentui/react-components";
-import { ArrowLeft24Regular, ArrowRight24Regular, Copy24Regular, Mail24Regular, Phone24Regular, Search24Regular } from "@fluentui/react-icons";
+import { ArrowLeft24Regular, ArrowRight24Regular, Copy24Regular, Phone24Regular, Search24Regular } from "@fluentui/react-icons";
 import { fetchJson } from "@/lib/fetch-json";
 import { sfStatusLabel, sfStatusRank, CALL_STATUS_META } from "@/lib/call-status";
 import { buildCallQueue, primaryNumber, OUTCOMES, outcomePatch, addBusinessDays, telHref } from "@/lib/call-session";
 import { NO_ANSWER_LIMIT } from "@/lib/call-history";
 import PhoneQr from "@/components/PhoneQr";
+import OutreachButton from "@/components/OutreachButton";
 import CallButton, { useIsPhone, copyText } from "@/components/CallButton";
 
 const today = () => new Date().toISOString().slice(0, 10);
@@ -111,27 +112,20 @@ function LeadId({ id }) {
   );
 }
 
-// Email du lead : déjà confié à l'agent Sales Chat, ou brouillon Outlook en un clic
-// (pratique juste après un répondeur : « je viens de vous laisser un message »).
-function EmailLine({ l }) {
-  const exported = l.email_exported_at ? new Date(l.email_exported_at).toLocaleDateString("fr-FR") : null;
-  const mailto = l.email_subject
-    ? `mailto:${l.email.email}?subject=${encodeURIComponent(l.email_subject)}&body=${encodeURIComponent(l.email_body || "")}`
-    : `mailto:${l.email.email}`;
+// Email du lead : premier mail ou relance, en un clic (pratique juste après un
+// répondeur : « je viens de vous laisser un message »).
+function EmailLine({ l, onSaved }) {
   return (
     <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
       <Caption1 style={{ color: "var(--colorNeutralForeground2)", wordBreak: "break-all" }}>
         ✉ {l.recipient?.name ? `${l.recipient.name} · ` : ""}{l.email.email} · {l.email.confidence}
       </Caption1>
-      {l.last_email_at ? (
+      {l.last_email_at && (
         <Caption1 style={{ color: l.email_replied ? "#107C10" : "var(--colorNeutralForeground3)" }}>
           {l.email_replied ? "a répondu à ton email" : l.email_status === "non_remis" ? "email non remis" : "email envoyé"} le {new Date(l.last_email_at).toLocaleDateString("fr-FR")}
         </Caption1>
-      ) : exported ? (
-        <Caption1 style={{ color: "var(--colorNeutralForeground3)" }}>email confié à l&apos;agent Sales Chat le {exported}</Caption1>
-      ) : (
-        <Button as="a" size="small" appearance="subtle" icon={<Mail24Regular />} href={mailto}>Préparer l&apos;email</Button>
       )}
+      <OutreachButton lead={l} onSaved={onSaved} />
     </div>
   );
 }
@@ -293,7 +287,13 @@ export default function SessionClient({ initialLeads }) {
           </Section>
         )}
 
-        {l.email && !l.email_opt_out && <EmailLine l={l} />}
+        {l.email && !l.email_opt_out && (
+          <EmailLine key={l.id} l={l} onSaved={async () => {
+            const fresh = await fetchJson("/api/leads");
+            const next = fresh.ok ? (fresh.data.leads || []).find((x) => x.id === l.id) : null;
+            if (next) setById((m) => ({ ...m, [l.id]: next }));
+          }} />
+        )}
 
         <Section title="Note">
           <Textarea value={note} resize="vertical" placeholder="Ce que tu as appris (nom du RI, projet, rappel…)"
